@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Кроссворд-сюрприз для мамы ❤️</title>
 
-<!-- Настройки красивой карточки-превью для Telegram и WhatsApp -->
+<!-- Превью для Telegram и WhatsApp -->
 <meta property="og:title" content="Кроссворд-сюрприз для самой лучшей мамы ❤️">
 <meta property="og:description" content="Разгадай 6 слов, чтобы открыть секретное фото и поздравление!">
 <meta property="og:image" content="https://github.io">
@@ -26,7 +26,6 @@
   }
   h1 { font-size: 19px; color: var(--primary); text-align: center; margin: 6px 0 14px; padding: 0 8px; }
   
-  /* Контейнер для фото-пазла */
   .photo-box {
     position: relative; width: 220px; height: 275px;
     border-radius: 16px; overflow: hidden;
@@ -47,7 +46,6 @@
   }
   .tile.revealed { opacity: 0; transform: scale(0.8); pointer-events: none; }
 
-  /* Сетка кроссворда 7x11 */
   .grid {
     display: grid;
     grid-template-columns: repeat(11, var(--cell-size));
@@ -70,7 +68,6 @@
   }
   .empty { width: var(--cell-size); height: var(--cell-size); }
 
-  /* Вопросы */
   .clues {
     width: 100%; max-width: 400px; background: #fff;
     padding: 16px; border-radius: 14px;
@@ -82,7 +79,6 @@
   .clues li.active-clue { color: var(--primary); font-weight: 600; }
   .clues li.done { text-decoration: line-through; color: #999; }
 
-  /* Финальное поздравление */
   .win-banner {
     display: none; text-align: center; background: #fff;
     padding: 20px; border-radius: 16px; margin-bottom: 16px;
@@ -273,15 +269,21 @@ function checkWords() {
     if (current === w.word) {
       solvedCount++;
       wordInputs.forEach(inp => inp.classList.add("solved"));
-document.getElementById(clue-${w.id}).classList.add("done");
-tiles[idx].classList.add("revealed");
-}
-});
-if (solvedCount === words.length) {
+      document.getElementById(`clue-${w.id}`).classList.add("done");
+      tiles[idx].classList.add("revealed");
+    }
+  });
 document.getElementById("winBanner").style.display = "block";
 }
 }
 highlightActiveWord();
-  </script>
+  `</script>`, 
+  `</body>` 
+  `</html>`
+ if (solvedCount === words.length) {
+    document.getElementById("winBanner").style.display = "block";
+  }
+}
+</script>
 </body>
 </html>
