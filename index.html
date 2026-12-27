@@ -270,7 +270,8 @@ function checkWords() {
       solvedCount++;
       wordInputs.forEach(inp => inp.classList.add("solved"));
       document.getElementById(`clue-${w.id}`).classList.add("done");
-          }
+      tiles[idx].classList.add("revealed");
+    }
   });
 
   if (solvedCount === words.length) {
