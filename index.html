@@ -3,7 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Кроссворд для самой лучшей мамы ❤️</title>
+<title>Кроссворд-сюрприз для мамы ❤️</title>
+
+<!-- Настройки красивой карточки-превью для Telegram и WhatsApp -->
+<meta property="og:title" content="Кроссворд-сюрприз для самой лучшей мамы ❤️">
+<meta property="og:description" content="Разгадай 6 слов, чтобы открыть секретное фото и поздравление!">
+<meta property="og:image" content="https://github.io">
+<meta property="og:url" content="https://github.io">
+<meta property="og:type" content="website">
+
 <style>
   :root {
     --primary: #d81b60;
@@ -51,7 +59,9 @@
     width: 100%; height: 100%; border: 2px solid #f48fb1; border-radius: 5px;
     text-align: center; font-size: 15px; font-weight: bold; text-transform: uppercase;
     background: #fff; color: #333; padding: 0; outline: none;
+    caret-color: transparent;
   }
+  .cell.active-word { background: #fff0f5; border-color: #ec407a; }
   .cell:focus { border-color: var(--primary); background: #fce4ec; }
   .cell.solved { background: #e8f5e9; border-color: var(--correct); color: #2e7d32; }
   .num {
@@ -68,7 +78,8 @@
   }
   .clues h3 { margin: 0 0 8px; color: var(--primary); font-size: 16px; }
   .clues ul { margin: 0 0 12px; padding-left: 18px; }
-  .clues li { margin-bottom: 6px; line-height: 1.4; }
+  .clues li { margin-bottom: 6px; line-height: 1.4; cursor: pointer; }
+  .clues li.active-clue { color: var(--primary); font-weight: 600; }
   .clues li.done { text-decoration: line-through; color: #999; }
 
   /* Финальное поздравление */
@@ -123,24 +134,24 @@ const words = [
 
 const gridEl = document.getElementById("grid");
 const cells = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
-let activeDir = "H";
-let lastFocused = null;
+let activeWord = words[1];
+let isAutoMoving = false;
+let lastClickedCell = null;
 
-// Инициализация сетки
 words.forEach(w => {
+  w.coords = [];
   for (let i = 0; i < w.word.length; i++) {
     const r = w.dir === "H" ? w.row : w.row + i;
     const c = w.dir === "H" ? w.col + i : w.col;
-    if (!cells[r][c]) cells[r][c] = { letter: w.word[i], nums: [], dirs: new Set(), startDirs: new Set(), input: null };
-    cells[r][c].dirs.add(w.dir);
-    if (i === 0) {
-      cells[r][c].nums.push(w.id);
-      cells[r][c].startDirs.add(w.dir);
-    }
+    w.coords.push({ r, c });
+    if (!cells[r][c]) cells[r][c] = { letter: w.word[i], nums: [], words: [], input: null };
+    cells[r][c].words.push(w);
+    if (i === 0) cells[r][c].nums.push(w.id);
   }
   const li = document.createElement("li");
   li.id = `clue-${w.id}`;
   li.innerHTML = `<b>${w.id}.</b> ${w.clue} (${w.word.length} б.)`;
+  li.addEventListener("click", () => selectWord(w, true));
   document.getElementById(w.dir === "H" ? "acrossList" : "downList").appendChild(li);
 });
 
@@ -161,11 +172,15 @@ for (let r = 0; r < ROWS; r++) {
       }
       const input = document.createElement("input");
       input.className = "cell";
-      input.maxLength = 1;
+      input.maxLength = 2;
+      input.autocomplete = "off";
       input.dataset.r = r;
       input.dataset.c = c;
-      input.addEventListener("focus", onFocus);
-      input.addEventListener("click", onClick);
+      input.addEventListener("pointerdown", () => handleCellTap(r, c));
+      input.addEventListener("focus", () => {
+        input.select();
+        highlightActiveWord();
+      });
       input.addEventListener("input", onInput);
       input.addEventListener("keydown", onKeyDown);
       wrap.appendChild(input);
@@ -175,48 +190,72 @@ for (let r = 0; r < ROWS; r++) {
   }
 }
 
-function onFocus(e) {
-  const r = +e.target.dataset.r;
-  const c = +e.target.dataset.c;
-  const cell = cells[r][c];
-
-  if (cell.startDirs.size === 1) {
-    activeDir = [...cell.startDirs][0];
-  } else if (cell.dirs.size === 1) {
-    activeDir = [...cell.dirs][0];
+function selectWord(word, focusFirst) {
+  activeWord = word;
+  highlightActiveWord();
+  if (focusFirst) {
+    isAutoMoving = true;
+    cells[word.row][word.col].input.focus();
+    isAutoMoving = false;
   }
-  lastFocused = e.target;
 }
 
-function onClick(e) {
-  const r = +e.target.dataset.r;
-  const c = +e.target.dataset.c;
-  const cell = cells[r][c];
-  if (lastFocused === e.target && cell.dirs.size > 1) {
-    activeDir = activeDir === "H" ? "V" : "H";
+function handleCellTap(r, c) {
+  if (isAutoMoving) return;
+  const cellWords = cells[r][c].words;
+  const cellKey = `${r},${c}`;
+
+  if (lastClickedCell === cellKey && cellWords.length > 1) {
+    const idx = cellWords.indexOf(activeWord);
+    activeWord = cellWords[(idx + 1) % cellWords.length];
+  } else if (!cellWords.includes(activeWord)) {
+    const startingWord = cellWords.find(w => w.row === r && w.col === c);
+    activeWord = startingWord || cellWords[0];
   }
+  lastClickedCell = cellKey;
+  highlightActiveWord();
+}
+
+function highlightActiveWord() {
+  document.querySelectorAll(".cell").forEach(el => el.classList.remove("active-word"));
+  document.querySelectorAll(".clues li").forEach(el => el.classList.remove("active-clue"));
+  if (!activeWord) return;
+  activeWord.coords.forEach(({ r, c }) => cells[r][c].input.classList.add("active-word"));
+  document.getElementById(`clue-${activeWord.id}`).classList.add("active-clue");
 }
 
 function onInput(e) {
   const input = e.target;
   const r = +input.dataset.r;
   const c = +input.dataset.c;
-  input.value = input.value.toUpperCase().replace(/[^А-ЯЁ]/g, "");
-  
+
+  const letters = input.value.toUpperCase().replace(/[^А-ЯЁ]/g, "");
+  input.value = letters ? letters.slice(-1) : "";
+
   checkWords();
-  
-  if (input.value) {
-    if (activeDir === "H" && c + 1 < COLS && cells[r][c + 1]) cells[r][c + 1].input.focus();
-    else if (activeDir === "V" && r + 1 < ROWS && cells[r + 1][c]) cells[r + 1][c].input.focus();
+
+  if (input.value && activeWord) {
+    const idx = activeWord.coords.findIndex(pt => pt.r === r && pt.c === c);
+    if (idx !== -1 && idx + 1 < activeWord.coords.length) {
+      const next = activeWord.coords[idx + 1];
+      isAutoMoving = true;
+      cells[next.r][next.c].input.focus();
+      isAutoMoving = false;
+    }
   }
 }
 
 function onKeyDown(e) {
   const r = +e.target.dataset.r;
   const c = +e.target.dataset.c;
-  if (e.key === "Backspace" && !e.target.value) {
-    if (activeDir === "H" && c - 1 >= 0 && cells[r][c - 1]) cells[r][c - 1].input.focus();
-    else if (activeDir === "V" && r - 1 >= 0 && cells[r - 1][c]) cells[r - 1][c].input.focus();
+  if (e.key === "Backspace" && !e.target.value && activeWord) {
+    const idx = activeWord.coords.findIndex(pt => pt.r === r && pt.c === c);
+    if (idx > 0) {
+      const prev = activeWord.coords[idx - 1];
+      isAutoMoving = true;
+      cells[prev.r][prev.c].input.focus();
+      isAutoMoving = false;
+    }
   }
 }
 
@@ -227,24 +266,22 @@ function checkWords() {
   words.forEach((w, idx) => {
     let current = "";
     const wordInputs = [];
-    for (let i = 0; i < w.word.length; i++) {
-      const r = w.dir === "H" ? w.row : w.row + i;
-      const c = w.dir === "H" ? w.col + i : w.col;
+    w.coords.forEach(({ r, c }) => {
       current += cells[r][c].input.value;
       wordInputs.push(cells[r][c].input);
-    }
+    });
     if (current === w.word) {
       solvedCount++;
       wordInputs.forEach(inp => inp.classList.add("solved"));
-      document.getElementById(`clue-${w.id}`).classList.add("done");
-      tiles[idx].classList.add("revealed");
-    }
-  });
-
-  if (solvedCount === words.length) {
-    document.getElementById("winBanner").style.display = "block";
-  }
+document.getElementById(clue-${w.id}).classList.add("done");
+tiles[idx].classList.add("revealed");
 }
-</script>
+});
+if (solvedCount === words.length) {
+document.getElementById("winBanner").style.display = "block";
+}
+}
+highlightActiveWord();
+  </script>
 </body>
 </html>
