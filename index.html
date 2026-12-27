@@ -270,20 +270,15 @@ function checkWords() {
       solvedCount++;
       wordInputs.forEach(inp => inp.classList.add("solved"));
       document.getElementById(`clue-${w.id}`).classList.add("done");
-      tiles[idx].classList.add("revealed");
-    }
+          }
   });
-document.getElementById("winBanner").style.display = "block";
-}
-}
-highlightActiveWord();
-  `</script>`, 
-  `</body>` 
-  `</html>`
- if (solvedCount === words.length) {
+
+  if (solvedCount === words.length) {
     document.getElementById("winBanner").style.display = "block";
   }
 }
+
+highlightActiveWord();
 </script>
 </body>
 </html>
