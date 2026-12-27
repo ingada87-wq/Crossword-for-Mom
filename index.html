@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Кроссворд для самой лучшей мамы ❤️</title>
+<style>
+  :root {
+    --primary: #d81b60;
+    --bg: #fff5f8;
+    --cell-size: 38px;
+    --correct: #4caf50;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body {
+    margin: 0; padding: 16px; background: var(--bg); color: #333;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  h1 { font-size: 20px; color: var(--primary); text-align: center; margin: 8px 0 16px; }
+  
+  /* Контейнер для фото-пазла */
+  .photo-box {
+    position: relative; width: 240px; height: 300px;
+    border-radius: 16px; overflow: hidden;
+    box-shadow: 0 8px 20px rgba(216, 27, 96, 0.2);
+    margin-bottom: 20px; border: 3px solid #fff;
+  }
+  .photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tiles {
+    position: absolute; inset: 0;
+    display: grid; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(3, 1fr);
+  }
+  .tile {
+    background: linear-gradient(135deg, #f48fb1, #d81b60);
+    border: 1px solid rgba(255,255,255,0.4);
+    display: flex; align-items: center; justify-content: center;
+    color: white; font-size: 24px; font-weight: bold;
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  .tile.revealed { opacity: 0; transform: scale(0.8); pointer-events: none; }
+
+  /* Сетка кроссворда */
+  .grid {
+    display: grid; grid-template-columns: repeat(8, var(--cell-size));
+    grid-template-rows: repeat(8, var(--cell-size));
+    gap: 3px; margin-bottom: 20px;
+  }
+  .cell-wrap { position: relative; width: var(--cell-size); height: var(--cell-size); }
+  .cell {
+    width: 100%; height: 100%; border: 2px solid #f48fb1; border-radius: 6px;
+    text-align: center; font-size: 18px; font-weight: bold; text-transform: uppercase;
+    background: #fff; color: #333; padding: 0; outline: none;
+  }
+  .cell:focus { border-color: var(--primary); background: #fce4ec; }
+  .cell.solved { background: #e8f5e9; border-color: var(--correct); color: #2e7d32; }
+  .num {
+    position: absolute; top: 2px; left: 4px; font-size: 9px;
+    color: var(--primary); font-weight: bold; pointer-events: none;
+  }
+  .empty { width: var(--cell-size); height: var(--cell-size); }
+
+  /* Вопросы */
+  .clues {
+    width: 100%; max-width: 400px; background: #fff;
+    padding: 16px; border-radius: 14px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.05); font-size: 14px;
+  }
+  .clues h3 { margin: 0 0 8px; color: var(--primary); font-size: 16px; }
+  .clues ul { margin: 0 0 12px; padding-left: 18px; }
+  .clues li { margin-bottom: 6px; line-height: 1.4; }
+  .clues li.done { text-decoration: line-through; color: #999; }
+
+  /* Финальное поздравление */
+  .win-banner {
+    display: none; text-align: center; background: #fff;
+    padding: 20px; border-radius: 16px; margin-top: 16px;
+    border: 2px solid var(--primary); max-width: 400px;
+    animation: pop 0.5s ease;
+  }
+  @keyframes pop { 0% { transform: scale(0.8); } 100% { transform: scale(1); } }
+</style>
+</head>
+<body>
+
+  <h1>Разгадай кроссворд, чтобы открыть сюрприз! 🌸</h1>
+
+  <div class="photo-box">
+    <img src="photo.jpg" alt="Мама">
+    <div class="tiles" id="tiles">
+      <div class="tile">1</div><div class="tile">2</div>
+      <div class="tile">3</div><div class="tile">4</div>
+      <div class="tile">5</div><div class="tile">6</div>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="win-banner" id="winBanner">
+    <h2 style="color: #d81b60; margin: 0 0 8px;">Ура! Все слова разгаданы! 🎉</h2>
+    <p style="margin: 0; line-height: 1.5;">Мамочка, ты самая стильная, мудрая и любимая! Спасибо за твою заботу и тепло. Очень тебя люблю! ❤️</p>
+  </div>
+
+  <div class="clues">
+    <h3>По горизонтали:</h3>
+    <ul id="acrossList"></ul>
+    <h3>По вертикали:</h3>
+    <ul id="downList"></ul>
+  </div>
+
+<script>
+const words = [
+  { id: 1, word: "МАМА", row: 1, col: 1, dir: "H", clue: "Самый родной человек на скрытом фото" },
+  { id: 2, word: "ОЧКИ", row: 0, col: 2, dir: "V", clue: "Стильный аксессуар в вишневой оправе на снимке" },
+  { id: 3, word: "СВИТЕР", row: 3, col: 0, dir: "H", clue: "Уютная теплая вещь яркого цвета на фото" },
+  { id: 4, word: "СТИЛЬ", row: 2, col: 5, dir: "V", clue: "То, что делает твой образ таким элегантным" },
+  { id: 5, word: "ЗАБОТА", row: 5, col: 2, dir: "H", clue: "Тепло, которое ты даришь нам каждый день" },
+  { id: 6, word: "ЛЮБОВЬ", row: 2, col: 7, dir: "V", clue: "Твоя главная суперсила" }
+];
+
+const gridEl = document.getElementById("grid");
+const cells = Array.from({ length: 8 }, () => Array(8).fill(null));
+let activeDir = "H";
+
+// Инициализация сетки
+words.forEach(w => {
+  for (let i = 0; i < w.word.length; i++) {
+    const r = w.dir === "H" ? w.row : w.row + i;
+    const c = w.dir === "H" ? w.col + i : w.col;
+    if (!cells[r][c]) cells[r][c] = { letter: w.word[i], num: null, inputs: null };
+    if (i === 0) cells[r][c].num = w.id;
+  }
+  const li = document.createElement("li");
+  li.id = `clue-${w.id}`;
+  li.innerHTML = `<b>${w.id}.</b> ${w.clue} (${w.word.length} б.)`;
+  document.getElementById(w.dir === "H" ? "acrossList" : "downList").appendChild(li);
+});
+
+for (let r = 0; r < 8; r++) {
+  for (let c = 0; c < 8; c++) {
+    if (!cells[r][c]) {
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      gridEl.appendChild(empty);
+    } else {
+      const wrap = document.createElement("div");
+      wrap.className = "cell-wrap";
+      if (cells[r][c].num) {
+        const num = document.createElement("span");
+        num.className = "num";
+        num.textContent = cells[r][c].num;
+        wrap.appendChild(num);
+      }
+      const input = document.createElement("input");
+      input.className = "cell";
+      input.maxLength = 1;
+      input.dataset.r = r;
+      input.dataset.c = c;
+      input.addEventListener("input", onInput);
+      input.addEventListener("keydown", onKeyDown);
+      wrap.appendChild(input);
+      gridEl.appendChild(wrap);
+      cells[r][c].input = input;
+    }
+  }
+}
+
+function onInput(e) {
+  const input = e.target;
+  const r = +input.dataset.r;
+  const c = +input.dataset.c;
+  input.value = input.value.toUpperCase().replace(/[^А-ЯЁ]/g, "");
+  
+  checkWords();
+  
+  if (input.value) {
+    // Автопереход к следующей клетке
+    if (activeDir === "H" && c + 1 < 8 && cells[r][c + 1]) cells[r][c + 1].input.focus();
+    else if (activeDir === "V" && r + 1 < 8 && cells[r + 1][c]) cells[r + 1][c].input.focus();
+    else if (c + 1 < 8 && cells[r][c + 1]) { activeDir = "H"; cells[r][c + 1].input.focus(); }
+    else if (r + 1 < 8 && cells[r + 1][c]) { activeDir = "V"; cells[r + 1][c].input.focus(); }
+  }
+}
+
+function onKeyDown(e) {
+  const r = +e.target.dataset.r;
+  const c = +e.target.dataset.c;
+  if (e.key === "Backspace" && !e.target.value) {
+    if (activeDir === "H" && c - 1 >= 0 && cells[r][c - 1]) cells[r][c - 1].input.focus();
+    else if (activeDir === "V" && r - 1 >= 0 && cells[r - 1][c]) cells[r - 1][c].input.focus();
+  }
+}
+
+function checkWords() {
+  let solvedCount = 0;
+  const tiles = document.querySelectorAll(".tile");
+
+  words.forEach((w, idx) => {
+    let current = "";
+    const wordInputs = [];
+    for (let i = 0; i < w.word.length; i++) {
+      const r = w.dir === "H" ? w.row : w.row + i;
+      const c = w.dir === "H" ? w.col + i : w.col;
+      current += cells[r][c].input.value;
+      wordInputs.push(cells[r][c].input);
+    }
+    if (current === w.word) {
+      solvedCount++;
+      wordInputs.forEach(inp => inp.classList.add("solved"));
+      document.getElementById(`clue-${w.id}`).classList.add("done");
+      tiles[idx].classList.add("revealed");
+    }
+  });
+
+  if (solvedCount === words.length) {
+    document.getElementById("winBanner").style.display = "block";
+  }
+}
+</script>
+</body>
+</html>
